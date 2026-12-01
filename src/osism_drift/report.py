@@ -24,7 +24,8 @@ the stale-allowlist block and the summary.
 
 A fact that varies per entry belongs in that entry's `summary` or
 `remediation`, not in `expected`/`found`: outside SHOW_VALUES mode those two
-reach a reader only through --format json, while summary and remediation are
+reach a reader only through --format json (unless the plugin defines
+`item_label`, below), while summary and remediation are
 both rendered AND part of the grouping key. So a plugin steers its own block
 layout through their wording: differing text always splits entries apart, into
 blocks that can each carry the right advice, while matching text collapses them
@@ -33,6 +34,11 @@ only when the rest of the key -- plugin and source paths -- matches too.
 every project moving to the same phase groups together; `catalog_role_missing`
 puts the failing release list into its summary, so entries broken at different
 releases land in different blocks.
+
+A SHOW_VALUES=False plugin may define `item_label(entry) -> str` to replace the
+bare `image` in its comma-joined list, e.g. to show `found` next to it without
+splitting the block. The label is display-only: grouping and allowlist matching
+still use `image`.
 
 Only `summary` is passed through .format(n=...); `remediation` is interpolated
 as-is. So a summary built with an f-string writes `{{n}}` in the source,
@@ -130,7 +136,8 @@ def _format_group(plugin, expected_src, found_src, entries):
                     f"{_NAME_INDENT}{d.alias}_tag ({d.found}, no release pin)   {short}"
                 )
     else:
-        names = sorted(d.image for d in entries)
+        label = getattr(plugin, "item_label", lambda d: d.image)
+        names = sorted(label(d) for d in entries)
         lines.extend(
             textwrap.wrap(
                 ", ".join(names),

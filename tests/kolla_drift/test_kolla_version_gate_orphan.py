@@ -99,7 +99,7 @@ def test_flags_a_per_release_file_for_a_retired_release(tmp_path):
     d = drifts[0]
     assert (d.image, d.found) == ("010-2023.2.yml", "2023.2")
     assert d.found_src == "osism/defaults all/"
-    assert d.summary == plugin.FILE_SUMMARY
+    assert d.summary == plugin.with_range(plugin.FILE_SUMMARY, SUPPORTED)
 
 
 def test_silent_for_a_per_release_file_of_a_supported_release(tmp_path):
@@ -165,9 +165,37 @@ def test_report_names_the_variable_the_release_and_the_file(tmp_path):
         },
     )
     text = "\n".join(report.format_text(drifts, [plugin]))
-    assert "mariadb_image" in text
+    assert "mariadb_image (victoria)" in text
     assert "002-images.yml" in text
-    assert "outside the supported range" in " ".join(text.split())
+    assert "outside the supported range (2024.1–2025.1)" in " ".join(text.split())
+
+
+def test_report_lists_every_stale_release_of_a_gate(tmp_path):
+    from osism_drift import report
+
+    drifts = _run(
+        tmp_path,
+        {
+            "099.yml": "g: \"{{ 'a' if openstack_version in "
+            "['victoria', '2023.2', '2024.1'] else 'b' }}\"\n"
+        },
+    )
+    text = "\n".join(report.format_text(drifts, [plugin]))
+    assert "g (victoria, 2023.2)" in text
+
+
+def test_report_names_a_release_newer_than_the_range_too(tmp_path):
+    """Onboarding a release can put it in a gate before latest/ lists it; the
+    range in the summary shows the reader it is above, not below."""
+    from osism_drift import report
+
+    drifts = _run(
+        tmp_path,
+        {"099.yml": "g: \"{{ 'a' if openstack_version in ['2026.2'] else 'b' }}\"\n"},
+    )
+    text = " ".join("\n".join(report.format_text(drifts, [plugin])).split())
+    assert "g (2026.2)" in text
+    assert "(2024.1–2025.1)" in text
 
 
 def test_gate_and_file_findings_render_as_separate_blocks(tmp_path):
@@ -185,6 +213,14 @@ def test_gate_and_file_findings_render_as_separate_blocks(tmp_path):
     text = "\n".join(report.format_text(drifts, [plugin]))
     assert text.count(plugin.NAME) == 2
     assert "delete the file" in " ".join(text.split())
+    # the file name already carries its release; no "(2023.2)" suffix
+    assert "010-2023.2.yml (" not in text
+
+
+def test_describe_range():
+    assert plugin.describe_range(set()) == "none"
+    assert plugin.describe_range({"2025.1"}) == "2025.1"
+    assert plugin.describe_range({"2026.1", "2024.1", "2025.2"}) == "2024.1–2026.1"
 
 
 @pytest.fixture
