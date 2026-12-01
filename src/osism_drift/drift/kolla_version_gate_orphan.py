@@ -51,7 +51,7 @@ SUMMARY = (
     "branch they select can no longer be taken:"
 )
 REMEDIATION = (
-    "drop the retired release from the gate; if that leaves the condition "
+    "drop the listed release from the gate; if that leaves the condition "
     "matching nothing, remove the conditional and keep the value that remains. "
     "Allowlist a gate deliberately kept for upgrades from that release."
 )
@@ -69,6 +69,34 @@ FILE_REMEDIATION = (
 
 EXPECTED_SRC = "osism/release latest/openstack-*.yml (supported releases)"
 _DEFAULTS_DIR = "all"
+
+
+def item_label(entry) -> str:
+    """Report label: a gate's variable with the stale release(s) it names.
+
+    A compat file's name already carries its release, so it stays bare.
+    """
+    if enablement.per_release_file_target(entry.image) is not None:
+        return entry.image
+    return f"{entry.image} ({entry.found})"
+
+
+def with_range(summary, supported) -> str:
+    """`summary` with the supported range spelled out after "supported range".
+
+    Filled per run rather than by a placeholder in SUMMARY, because the plugin
+    constants must stay renderable with .format(n=...) alone (the demo does).
+    """
+    phrase = "supported range"
+    return summary.replace(phrase, f"{phrase} ({describe_range(supported)})", 1)
+
+
+def describe_range(supported) -> str:
+    """The supported range as "oldest–newest", or "none" when empty."""
+    rels = sorted(supported)
+    if not rels:
+        return "none"
+    return rels[0] if len(rels) == 1 else f"{rels[0]}–{rels[-1]}"
 
 
 def stale_releases(named, supported) -> list:
@@ -95,6 +123,8 @@ def _entry(image, found, found_src, supported, summary, remediation):
 def run(config, allowlist, verbose: bool = False) -> list[DriftEntry]:
     """Return advisory drifts for defaults references to unsupported releases."""
     supported = set(enablement.release_range(config))
+    summary = with_range(SUMMARY, supported)
+    file_summary = with_range(FILE_SUMMARY, supported)
     drifts = []
     for filename in sorted(source.list_dir("defaults", _DEFAULTS_DIR, config)):
         if not filename.endswith(".yml"):
@@ -109,7 +139,7 @@ def run(config, allowlist, verbose: bool = False) -> list[DriftEntry]:
                         found=target,
                         found_src=f"osism/defaults {_DEFAULTS_DIR}/",
                         supported=supported,
-                        summary=FILE_SUMMARY,
+                        summary=file_summary,
                         remediation=FILE_REMEDIATION,
                     )
                 )
@@ -128,7 +158,7 @@ def run(config, allowlist, verbose: bool = False) -> list[DriftEntry]:
                         found=", ".join(dead),
                         found_src=f"osism/defaults {_DEFAULTS_DIR}/{filename}",
                         supported=supported,
-                        summary=SUMMARY,
+                        summary=summary,
                         remediation=REMEDIATION,
                     )
                 )

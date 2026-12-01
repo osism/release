@@ -389,6 +389,11 @@ exists to prevent.
   `latest/openstack-*.yml` (the supported range). Both inputs are OSISM
   repositories, so the plugin declares no `EXTERNAL_HOSTS` and runs unchanged
   under `--base-dir` without `--remote-fallback`.
+- **Output:** each gate is listed with the release(s) it names that fall outside
+  the range, e.g. `mariadb_image (victoria)`, and the summary spells the range
+  out (`2024.1–2026.2`), so a reader can tell a long-retired release from one
+  newer than the range during onboarding. Compat files are listed bare; their
+  name already carries the release.
 - **Fix:** drop the retired release from the gate — if that leaves the condition
   matching nothing, remove the conditional and keep the value that remains — or
   delete the `010-<release>.yml` whose release has left the range. Allowlist a
