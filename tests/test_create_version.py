@@ -1,5 +1,7 @@
 import importlib.util
 import pathlib
+import shutil
+import subprocess
 import sys
 
 import pytest
@@ -68,3 +70,134 @@ def test_failed_lookup_leaves_no_directory(repo, tmp_path, monkeypatch):
         cv.main()
     assert exit_.value.code == 1
     assert not (repo.checkout / "11.0.1").exists()
+
+
+# --from: promoting a release candidate
+
+CANDIDATE = """---
+manager_version: 11.1.0-rc.1
+ansible_core_version: 2.20.10
+osism_projects:
+  docker: 5:27.5.1
+docker_images:
+  dnsmasq: '2.91'
+  openstackclient: 10.6.0
+  kolla: 0.20261202.1
+ansible_collections:
+  community.general: 14.0.1
+"""
+
+# latest/ has moved on since the release candidate
+LATEST = {
+    "latest/base.yml": (
+        "manager_version: latest\n"
+        "docker_images:\n"
+        "  dnsmasq: '2.91'\n"
+        "ansible_collections:\n"
+        "  community.general: 14.1.0\n"
+    ),
+    "latest/openstack.yml": "docker_images:\n  openstackclient: 10.7.0\n",
+}
+
+
+@pytest.fixture
+def candidates(release_repo, monkeypatch):
+    release_repo.commit(
+        {
+            **LATEST,
+            "11.1.0-rc.1/base.yml": CANDIDATE,
+            "11.1.0-rc.2/base.yml": CANDIDATE.replace("rc.1", "rc.2"),
+        }
+    )
+    release_repo.push()
+    release_repo.tag("kolla-v0.20261204.0")
+    monkeypatch.chdir(release_repo.checkout)
+    return release_repo
+
+
+def create_version(monkeypatch, *args):
+    monkeypatch.setattr(sys, "argv", ["create-version.py", *args])
+    try:
+        cv.main()
+    except SystemExit as exit_:
+        return exit_.code
+    return 0
+
+
+def test_promotes_the_candidate_unchanged(candidates, tmp_path, monkeypatch):
+    # No tag lookup: the newer kolla tag on origin must not matter, and
+    # neither must origin being unreachable
+    candidates.set_origin(tmp_path / "gone.git")
+    assert create_version(monkeypatch, "11.1.0", "--from", "11.1.0-rc.1") == 0
+    text = (candidates.checkout / "11.1.0" / "base.yml").read_text()
+    assert text == CANDIDATE.replace("11.1.0-rc.1", "11.1.0")
+
+
+def test_older_candidate_is_promoted_with_a_warning(candidates, monkeypatch, capsys):
+    assert create_version(monkeypatch, "11.1.0", "--from", "11.1.0-rc.1") == 0
+    assert "not the newest release candidate of 11.1.0 (11.1.0-rc.2)" in (
+        capsys.readouterr().out
+    )
+
+
+def test_from_must_be_a_candidate_of_the_version(candidates, monkeypatch, capsys):
+    assert create_version(monkeypatch, "11.2.0", "--from", "11.1.0-rc.2") == 1
+    assert "11.1.0-rc.2 is not a release candidate directory of 11.2.0" in (
+        capsys.readouterr().out
+    )
+    assert not (candidates.checkout / "11.2.0").exists()
+
+
+def test_candidate_without_base_yml(candidates, monkeypatch, capsys):
+    (candidates.checkout / "11.1.0-rc.3").mkdir()
+    assert create_version(monkeypatch, "11.1.0", "--from", "11.1.0-rc.3") == 1
+    assert "11.1.0-rc.3/base.yml not found" in capsys.readouterr().out
+    assert not (candidates.checkout / "11.1.0").exists()
+
+
+def test_candidates_require_from(candidates, monkeypatch, capsys):
+    (candidates.checkout / "11.1.0-rc.10").mkdir()
+    assert create_version(monkeypatch, "11.1.0") == 1
+    out = capsys.readouterr().out
+    assert "11.1.0-rc.1, 11.1.0-rc.2, 11.1.0-rc.10" in out
+    assert "--from 11.1.0-rc.10" in out
+    assert not (candidates.checkout / "11.1.0").exists()
+
+
+def test_from_latest_freezes_latest(candidates, monkeypatch):
+    assert create_version(monkeypatch, "11.1.0", "--from", "latest") == 0
+    text = (candidates.checkout / "11.1.0" / "base.yml").read_text()
+    assert "community.general: 14.1.0" in text
+    assert "openstackclient: 10.7.0" in text
+    assert "kolla: 0.20261204.0" in text
+
+
+def test_next_candidate_needs_no_from(candidates, monkeypatch):
+    assert create_version(monkeypatch, "11.1.0-rc.3") == 0
+    text = (candidates.checkout / "11.1.0-rc.3" / "base.yml").read_text()
+    assert "manager_version: 11.1.0-rc.3" in text
+
+
+def test_wrapper_passes_from(candidates):
+    # The wrapper runs in the repository it belongs to, so it is copied
+    # into the test checkout together with its helper
+    root = pathlib.Path(__file__).resolve().parents[1]
+    for path in ("scripts/create-version.sh", "src/create-version.py"):
+        (candidates.checkout / path).parent.mkdir(exist_ok=True)
+        shutil.copy(root / path, candidates.checkout / path)
+    result = subprocess.run(
+        [
+            "bash",
+            str(candidates.checkout / "scripts" / "create-version.sh"),
+            "--no-pr",
+            "--from",
+            "11.1.0-rc.2",
+            "11.1.0",
+        ],
+        cwd=candidates.checkout,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    text = (candidates.checkout / "11.1.0" / "base.yml").read_text()
+    assert text == CANDIDATE.replace("rc.1", "rc.2").replace("11.1.0-rc.2", "11.1.0")
