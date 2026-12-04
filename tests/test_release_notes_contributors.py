@@ -196,6 +196,7 @@ def _script_lines(pattern):
     [
         ("someone@osism.tech", False),
         ("Someone@OSISM.DE", False),
+        ("someone@b42labs.com", False),
         ("someone@example.com", True),
         ("someone@notosism.de", True),
         ("renovate[bot]@users.noreply.github.com", False),
