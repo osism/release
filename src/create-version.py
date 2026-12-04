@@ -7,8 +7,10 @@
 # ///
 #
 # Helper for scripts/create-version.sh: freezes the current latest/ state
-# into a named release directory. Must be run from the repository root
-# (reads latest/base.yml and latest/openstack.yml of the checkout).
+# into a named release directory, or promotes a release candidate by
+# copying its base.yml (--from <version>-rc.<n>). Must be run from the
+# repository root (reads latest/base.yml and latest/openstack.yml of the
+# checkout).
 #
 # The versions of the core container images are the highest versions of
 # their tags <project>-v<version> on origin, not in the local checkout: a
@@ -24,6 +26,12 @@ import yaml
 
 # The date-based versions of the tags, e.g. 0.20261008.0
 VERSION_PATTERN = re.compile(r"\d+\.\d+\.\d+")
+
+# A final release, e.g. 11.1.0
+RELEASE_PATTERN = re.compile(r"\d+\.\d+\.\d+")
+
+# --from value that freezes latest/ instead of promoting a release candidate
+FROM_LATEST = "latest"
 
 
 def remote_tag_names():
@@ -100,6 +108,38 @@ def get_openstackclient_version(openstack_file):
     return data["docker_images"]["openstackclient"]
 
 
+def release_candidates(version):
+    """The release candidate directories <version>-rc.<n>, oldest first"""
+    pattern = re.compile(re.escape(version) + r"-rc\.(\d+)")
+    candidates = []
+    for name in os.listdir("."):
+        match = pattern.fullmatch(name)
+        if match and os.path.isdir(name):
+            candidates.append((int(match.group(1)), name))
+    return [name for _, name in sorted(candidates)]
+
+
+def promote_release_candidate(candidate, version):
+    """Copy <candidate>/base.yml to <version>/base.yml, changing only
+    manager_version: the release pins exactly what the candidate pinned"""
+    source_file = os.path.join(candidate, "base.yml")
+    dest_file = os.path.join(version, "base.yml")
+    if not os.path.exists(source_file):
+        print(f"Error: Source file {source_file} not found")
+        sys.exit(1)
+    with open(source_file, "r") as f:
+        data = yaml.safe_load(f)
+    data["manager_version"] = version
+    os.makedirs(version)
+    print(f"Created directory: {version}")
+    with open(dest_file, "w") as f:
+        yaml.dump(
+            data, f, default_flow_style=False, sort_keys=False, explicit_start=True
+        )
+    print(f"Copied {source_file} to {dest_file}")
+    print(f"  - manager_version: {version}")
+
+
 def process_base_yaml(
     input_file,
     output_file,
@@ -140,12 +180,65 @@ def process_base_yaml(
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Create a new version directory and copy base.yml without comments"
+        description=(
+            "Create a new version directory: freeze latest/base.yml without "
+            "comments, or promote a release candidate"
+        )
     )
     parser.add_argument("version", help="Version directory name to create")
+    parser.add_argument(
+        "--from",
+        dest="source",
+        metavar="SOURCE",
+        help=(
+            "release candidate to promote, e.g. 11.1.0-rc.2 for 11.1.0, "
+            f"or '{FROM_LATEST}' to freeze latest/"
+        ),
+    )
     args = parser.parse_args()
 
     version_dir = args.version
+
+    # Check if version directory already exists
+    if os.path.exists(version_dir):
+        print(f"Error: Directory {version_dir} already exists")
+        sys.exit(1)
+
+    candidates = (
+        release_candidates(version_dir)
+        if RELEASE_PATTERN.fullmatch(version_dir)
+        else []
+    )
+
+    if args.source is not None and args.source != FROM_LATEST:
+        if args.source not in candidates:
+            print(
+                f"Error: {args.source} is not a release candidate directory "
+                f"of {version_dir} (expected {version_dir}-rc.<n>)"
+            )
+            sys.exit(1)
+        if args.source != candidates[-1]:
+            print(
+                f"Warning: {args.source} is not the newest release candidate "
+                f"of {version_dir} ({candidates[-1]})"
+            )
+        promote_release_candidate(args.source, version_dir)
+        return
+
+    # A release with release candidates normally pins what the last one
+    # pinned. latest/ has moved on since (Renovate updates, newer image
+    # tags), so freezing it has to be asked for explicitly.
+    if candidates and args.source is None:
+        print(
+            f"Error: {version_dir} has release candidates "
+            f"({', '.join(candidates)}). Freezing latest/ would pin versions "
+            "that were not tested in them."
+        )
+        print(
+            f"Use --from {candidates[-1]} to promote the last release "
+            f"candidate, or --from {FROM_LATEST} to freeze latest/ anyway."
+        )
+        sys.exit(1)
     source_file = "latest/base.yml"
     openstack_file = "latest/openstack.yml"
     dest_file = os.path.join(version_dir, "base.yml")
@@ -153,11 +246,6 @@ def main():
     # Check if source file exists
     if not os.path.exists(source_file):
         print(f"Error: Source file {source_file} not found")
-        sys.exit(1)
-
-    # Check if version directory already exists
-    if os.path.exists(version_dir):
-        print(f"Error: Directory {version_dir} already exists")
         sys.exit(1)
 
     # List the tags before anything is written, so that a failed lookup

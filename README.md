@@ -523,6 +523,30 @@ If a core image has no version tag on `origin`, it is
 written as `FIXME` and the script stops before the commit: fix the
 values, then commit `10.0.0/base.yml` and open the pull request manually.
 
+#### Promoting a release candidate
+
+A release that had release candidates pins exactly what its last release
+candidate pinned. Freezing `latest/` would not do that: Renovate keeps
+updating `latest/` after the release candidate is created, and a newer
+tag round of the core images would be picked up as well. Promote the
+release candidate instead:
+
+```bash
+./scripts/create-version.sh --from 10.1.0-rc.2 10.1.0
+```
+
+This copies `10.1.0-rc.2/base.yml` to `10.1.0/base.yml` and changes
+only `manager_version`. It does not read `latest/` or the tags on
+`origin`. The commit and the pull request are created as above, and
+`--no-pr` works the same way.
+
+`--from` only accepts a release candidate of the version being created
+(`<version>-rc.<n>`); promoting one that is not the newest prints a
+warning. If release candidate directories of the version exist, the
+script refuses to run without `--from`. `--from latest` freezes
+`latest/` anyway, e.g. for a release that is not meant to be the last
+release candidate unchanged.
+
 ### 4. Changelog generation (per-component)
 
 Every component that changed between the previous release and the new one
