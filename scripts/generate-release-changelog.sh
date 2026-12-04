@@ -326,7 +326,7 @@ if [ "$RUN_CLAUDE" = false ]; then
     echo ""
     echo "  Or run the steps manually:"
     echo "  1. Run Claude on the input file:"
-    echo "     claude --model $CLAUDE_MODEL --effort $CLAUDE_EFFORT --allowedTools '$CLAUDE_ALLOWED_TOOLS' -p \"\$(cat $INPUT_FILE)\""
+    echo "     claude --model $CLAUDE_MODEL --effort $CLAUDE_EFFORT --allowedTools '$CLAUDE_ALLOWED_TOOLS' -p < $INPUT_FILE"
     echo "  2. Sanitize the result:"
     echo "     uv run src/release-notes.py sanitize --input $INPUT_FILE"
     echo "  3. Assemble the section in $OUTPUT_FILE and insert it into"
@@ -607,10 +607,12 @@ echo ""
 echo "Generating release notes section with Claude..."
 
 # stderr is kept apart from the result: with tool use enabled it may
-# carry noise that must not end up in the generated body
+# carry noise that must not end up in the generated body. The prompt
+# goes in on stdin: as an argument, a prompt over 128 KiB fails with
+# "Argument list too long".
 CLAUDE_STDERR_FILE=$(mktemp)
-RESULT=$(claude --model "$CLAUDE_MODEL" --effort "$CLAUDE_EFFORT" \
-    --allowedTools "$CLAUDE_ALLOWED_TOOLS" -p "$PROMPT" \
+RESULT=$(printf '%s' "$PROMPT" | claude --model "$CLAUDE_MODEL" \
+    --effort "$CLAUDE_EFFORT" --allowedTools "$CLAUDE_ALLOWED_TOOLS" -p \
     2> "$CLAUDE_STDERR_FILE") || true
 
 if ! BODY=$(echo "$RESULT" | release_notes_py sanitize --input "$INPUT_FILE"); then

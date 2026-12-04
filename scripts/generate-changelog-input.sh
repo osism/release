@@ -514,13 +514,15 @@ fi
 
 # Run Claude with prompt $1 and print its response. A non-zero exit status
 # means the call failed (e.g. an expired login or an unavailable model).
+# The prompt goes in on stdin: as an argument, a prompt over 128 KiB
+# fails with "Argument list too long".
 # The CLI prints its error message to stdout, so on failure the output is
 # reported on stderr and must never be used as content. Call it as
 # RESULT=$(run_claude "$PROMPT") || exit 1: an exit inside the command
 # substitution would only leave the subshell.
 run_claude() {
     local out rc=0
-    out=$(claude --model "$CLAUDE_MODEL" --effort "$CLAUDE_EFFORT" -p "$1") || rc=$?
+    out=$(printf '%s' "$1" | claude --model "$CLAUDE_MODEL" --effort "$CLAUDE_EFFORT" -p) || rc=$?
     if [ "$rc" -ne 0 ]; then
         echo "Error: claude exited with status $rc:" >&2
         echo "$out" | sed 's/^/  /' >&2
@@ -1274,7 +1276,7 @@ else
     echo "Next steps:"
     echo "  1. Run Claude on each batch file:"
     for f in "${BATCH_FILES[@]}"; do
-        echo "     claude --model $CLAUDE_MODEL --effort $CLAUDE_EFFORT -p \"\$(cat $f)\""
+        echo "     claude --model $CLAUDE_MODEL --effort $CLAUDE_EFFORT -p < $f"
     done
     echo "  2. Merge the results into $OUTPUT_FILE"
     echo "  3. Add the generated changelog entry to CHANGELOG.md"
