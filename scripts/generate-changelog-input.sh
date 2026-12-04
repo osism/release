@@ -1328,7 +1328,7 @@ $CHANGELOG_DIFF"
     COMMIT_BODY=$(echo "$COMMIT_BODY" \
         | sed '/^```/d' \
         | grep -viE '^(Signed-off-by|Assisted-by|Co-authored-by):' \
-        | sed '1{/^changelog:/d}' \
+        | sed '1{/^changelog:/d;}' \
         | sed '/./,$!d' || true)
 
     if [ -z "$(echo "$COMMIT_BODY" | tr -d '[:space:]')" ]; then
