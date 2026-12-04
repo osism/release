@@ -147,3 +147,45 @@ def test_no_claude_run_needs_no_claude(repo):
     result = generate(repo, "--no-run", FAKE_CLAUDE_FAIL_ON="v0")
     assert result.returncode == 0, result.stdout + result.stderr
     assert changelog(repo) == CHANGELOG
+
+
+# Stub of the GitHub CLI that records the arguments of "gh pr create" and
+# fails every other call, like the unauthenticated stub above
+GH_PR_STUB = """#!/bin/bash
+if [ "$1 $2" = "pr create" ]; then
+    printf '%s\\n' "$@" > "$GH_PR_ARGS"
+    exit 0
+fi
+exit 1
+"""
+
+
+@pytest.fixture
+def pr_repo(repo, tmp_path):
+    (tmp_path / "bin" / "gh").write_text(GH_PR_STUB)
+    # Pushes go to the local upstream, never to GitHub
+    repo.git("remote", "set-url", "--push", "origin", str(repo.upstream))
+    repo.env = {**repo.env, "GH_PR_ARGS": str(tmp_path / "gh-pr-args")}
+    return repo
+
+
+def pr_args(repo):
+    return pathlib.Path(repo.env["GH_PR_ARGS"]).read_text().splitlines()
+
+
+def test_pr_is_a_draft_by_default(pr_repo):
+    result = generate(pr_repo, "--pr")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "--draft" in pr_args(pr_repo)
+
+
+def test_ready_opens_the_pr_ready_for_review(pr_repo):
+    result = generate(pr_repo, "--pr", "--ready")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "--draft" not in pr_args(pr_repo)
+
+
+def test_ready_requires_pr(repo):
+    result = generate(repo, "--commit", "--ready")
+    assert result.returncode == 1
+    assert "--ready requires --pr" in result.stdout

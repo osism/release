@@ -55,7 +55,8 @@
 # (no date suffix) inserted before the first existing release section, or
 # directly after the release table if the page has none yet. Without
 # --site-dir a temporary clone is used; --commit commits on a branch,
-# --pr additionally pushes the branch and opens a pull request via gh.
+# --pr additionally pushes the branch and opens a draft pull request via
+# gh (--ready opens it ready for review).
 # Without any of these options the generated section is only written to a
 # local file for review. The page docs/release-notes/osism-<major>.md has
 # to exist already: the page of a new major series (first release X.0.0)
@@ -74,7 +75,8 @@
 #   -o, --output       Output file (default: release-notes-<version>.md)
 #       --site-dir     Existing osism.github.io checkout to insert into
 #   -c, --commit       Insert into osism.github.io and commit on a branch
-#       --pr           Like --commit, plus push the branch and open a PR
+#       --pr           Like --commit, plus push the branch and open a draft PR
+#       --ready        With --pr: open the PR ready for review, not as a draft
 #   -h, --help         Show this help message
 #
 # Examples:
@@ -96,6 +98,8 @@ RUN_CLAUDE=true
 SITE_DIR=""
 DO_COMMIT=false
 DO_PR=false
+# Pull requests are opened as drafts unless --ready is given
+PR_DRAFT_ARGS=(--draft)
 
 # Model used for release notes generation
 CLAUDE_MODEL="claude-sonnet-5"
@@ -132,7 +136,8 @@ show_help() {
     echo "  -o, --output       Output file (default: release-notes-<version>.md)"
     echo "      --site-dir     Existing osism.github.io checkout to insert into"
     echo "  -c, --commit       Insert into osism.github.io and commit on a branch"
-    echo "      --pr           Like --commit, plus push the branch and open a PR"
+    echo "      --pr           Like --commit, plus push the branch and open a draft PR"
+    echo "      --ready        With --pr: open the PR ready for review, not as a draft"
     echo "  -h, --help         Show this help message"
     echo ""
     echo "Examples:"
@@ -179,6 +184,10 @@ while [ $# -gt 0 ]; do
             DO_PR=true
             shift
             ;;
+        --ready)
+            PR_DRAFT_ARGS=()
+            shift
+            ;;
         -h|--help)
             show_help
             ;;
@@ -196,6 +205,11 @@ done
 
 if [ -z "$VERSION" ]; then
     echo "Error: No release version given (e.g. 10.1.0)"
+    exit 1
+fi
+
+if [ "$DO_PR" = false ] && [ ${#PR_DRAFT_ARGS[@]} -eq 0 ]; then
+    echo "Error: --ready requires --pr (no pull request is opened otherwise)"
     exit 1
 fi
 
@@ -689,7 +703,7 @@ if [ "$DO_COMMIT" = true ]; then
 
         git push -u origin "$BRANCH"
 
-        gh pr create \
+        gh pr create "${PR_DRAFT_ARGS[@]}" \
             --title "release notes: add OSISM $VERSION" \
             --body "Adds the release notes section for OSISM $VERSION, generated from the component CHANGELOGs between OSISM $PREVIOUS and OSISM $VERSION.
 
