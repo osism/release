@@ -52,8 +52,8 @@
 # Changes contributed from outside OSISM are credited deterministically:
 # the commit author and the Co-authored-by trailers of every commit are
 # checked, and an email address outside INTERNAL_EMAIL_DOMAINS (default:
-# osism.tech and osism.de) that does not belong to a bot counts as
-# external. The entry
+# osism.tech, osism.de and b42labs.com) that does not belong to a bot
+# counts as external. The entry
 # carrying the reference of such a commit gets the contributor appended to
 # its reference list: (org/repo#N, contributed by Name (@login)). The
 # GitHub login is always published; a full name only if the contributor
@@ -229,7 +229,7 @@ is_changelog_only_commit() {
 
 # Email domains of OSISM itself; authors outside of them are credited as
 # external contributors
-INTERNAL_EMAIL_DOMAINS="${INTERNAL_EMAIL_DOMAINS:-osism.tech osism.de}"
+INTERNAL_EMAIL_DOMAINS="${INTERNAL_EMAIL_DOMAINS:-osism.tech osism.de b42labs.com}"
 
 # Bots and no-reply addresses (e.g. AI assistants in Co-authored-by
 # trailers) are never credited
