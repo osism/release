@@ -517,7 +517,8 @@ This:
 - Adds the `openstackclient` image version from `latest/openstack.yml`
 - Sets `manager_version` to the release name
 - Commits `10.0.0/base.yml` on a new branch `10.0.0` ("Prepare 10.0.0
-  release"), pushes it and opens a pull request
+  release"), pushes it and opens a draft pull request (`--ready` opens it
+  ready for review)
 
 If a core image has no version tag on `origin`, it is
 written as `FIXME` and the script stops before the commit: fix the
@@ -544,7 +545,8 @@ checkout of this repository:
 `--auto` picks up all tags that are not yet documented in `CHANGELOG.md`,
 `--tags-only` makes sure that only existing tags are documented (commits
 after the last tag are not part of any release yet), and `--pr` commits the
-result on a branch and opens a pull request in the component repository.
+result on a branch and opens a draft pull request in the component
+repository (`--ready` opens it ready for review).
 **Merge these changelog PRs in all component repositories before
 continuing with step 5**: the release notes are generated from the
 `CHANGELOG.md` files on the default branches of the component repositories,
@@ -608,7 +610,8 @@ https://osism.tech/docs/release-notes/ :
 # Insert it into an existing checkout of osism.github.io
 ./scripts/generate-release-changelog.sh --site-dir ../osism.github.io 10.1.0
 
-# Clone osism.github.io, insert, commit and open a pull request
+# Clone osism.github.io, insert, commit and open a draft pull request
+# (add --ready to open it ready for review)
 ./scripts/generate-release-changelog.sh --pr 10.1.0
 ```
 
