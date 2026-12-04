@@ -23,17 +23,25 @@ All notable changes to this project will be documented in this file.
 """
 
 # Stub of the claude CLI. Like the real one, it prints its error message to
-# stdout and exits 1 when a call fails. It fails on prompts that contain
-# $FAKE_CLAUDE_FAIL_ON, answers without any references if
+# stdout and exits 1 when a call fails. It reads the prompt from stdin and
+# refuses one given as an argument after -p. It fails on prompts that
+# contain $FAKE_CLAUDE_FAIL_ON, answers without any references if
 # $FAKE_CLAUDE_NO_REFS is set, and otherwise writes one entry per #N
 # reference of a commit subject in the prompt.
 CLAUDE_STUB = """#!/bin/bash
 while [ $# -gt 0 ]; do
     case "$1" in
-        -p) prompt="$2"; shift 2 ;;
+        -p)
+            shift
+            if [ $# -gt 0 ] && [[ "$1" != -* ]]; then
+                echo "prompt passed as an argument" >&2
+                exit 2
+            fi
+            ;;
         *) shift ;;
     esac
 done
+prompt=$(cat)
 if [ -n "$FAKE_CLAUDE_FAIL_ON" ] && [[ "$prompt" == *"$FAKE_CLAUDE_FAIL_ON"* ]]; then
     echo "Failed to authenticate. API Error: 401 OAuth access token is invalid."
     exit 1
@@ -105,6 +113,16 @@ def test_writes_entries_with_references(repo):
     assert sorted(
         line for line in new_entries.splitlines() if line.startswith("- ")
     ) == [f"- Change {num} ({REPO}#{num})" for num in (1, 2, 3)]
+
+
+def test_prompt_over_128_kib(repo):
+    # A single argument is limited to 128 KiB (MAX_ARG_STRLEN on Linux), so
+    # a prompt passed with -p would fail with "Argument list too long"
+    repo.commit({"big": "x" * 200_000 + "\n"}, "Add big (#4)")
+    repo.tag("v0.20261004.0", push=False)
+    result = generate(repo)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert f"- Change 4 ({REPO}#4)" in changelog(repo)
 
 
 def test_claude_failure_stops_the_run(repo):
