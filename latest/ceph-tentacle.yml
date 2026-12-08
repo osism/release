@@ -14,6 +14,6 @@ playbooks_version: 'v0.20261202.1'
 
 docker_images:
   # renovate: datasource=docker depName=registry.osism.tech/osism/ceph-daemon
-  ceph: '20.2.5-r2'
+  ceph: '20.2.5-r3'
   # renovate: datasource=docker depName=registry.osism.tech/osism/cephclient
   cephclient: '20.2.5'
