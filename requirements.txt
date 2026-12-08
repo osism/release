@@ -1,7 +1,7 @@
 GitPython==3.2.1
 Jinja2==3.1.6
 PyDriller==2.12
-PyGithub==2.10.0
+PyGithub==2.11.0
 PyYAML==6.0.4
 dictdiffer==0.10.0
 docker==7.2.0
