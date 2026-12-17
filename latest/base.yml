@@ -68,6 +68,8 @@ docker_images:
   redis: '7.4.10-alpine'
   # renovate: datasource=docker depName=hubblo/scaphandre
   scaphandre: '1.0.3'
+  # renovate: datasource=docker depName=prom/snmp-exporter
+  snmp_exporter: 'v0.31.0'
   # renovate: datasource=docker depName=ubuntu/squid
   squid: '6.1-23.10_beta'
   # renovate: datasource=docker depName=smallstep/step-ca
