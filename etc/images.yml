@@ -51,6 +51,7 @@ pgautoupgrade: pgautoupgrade/pgautoupgrade
 gnmic: osism/gnmic
 opentelemetry_collector: otel/opentelemetry-collector-contrib
 pushgateway: prom/pushgateway
+snmp_exporter: prom/snmp-exporter
 
 # zuul
 
