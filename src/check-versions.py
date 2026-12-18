@@ -16,7 +16,7 @@
 # - the symlinks that name the default series: latest/ceph.yml has to point
 #   to the newest active Ceph release (ceph/ceph doc/releases/releases.yml),
 #   latest/openstack.yml to the newest released SLURP release of OpenStack
-#   (openstack/releases data/series_status.yaml).
+#   (openstack/releases openstack_releases/data/series_status.yaml).
 # - every pin with a Renovate annotation and an OSISM version (date-based,
 #   v0.YYYYMMDD.N) in latest/base.yml and in the Ceph and OpenStack files
 #   the symlinks of latest/ point to (ceph.yml, ceph_ansible.yml,
@@ -73,7 +73,9 @@ CEPH_RELEASES_URL = RAW_URL.format(
     repo="ceph/ceph", ref="main", path="doc/releases/releases.yml"
 )
 OPENSTACK_SERIES_URL = RAW_URL.format(
-    repo="openstack/releases", ref="master", path="data/series_status.yaml"
+    repo="openstack/releases",
+    ref="master",
+    path="openstack_releases/data/series_status.yaml",
 )
 PULLS_URL = "https://api.github.com/repos/{repo}/pulls"
 COMPARE_URL = "https://api.github.com/repos/{repo}/compare/{base}...HEAD"

@@ -165,10 +165,10 @@ The script checks:
 - the symlinks that name the default series: `ceph.yml` has to point to the
   newest active Ceph release (a stable `x.2.z` version is released, no
   `actual_eol` in `doc/releases/releases.yml` of ceph/ceph), `openstack.yml`
-  to the newest released SLURP release (`slurp: yes`, no longer in
-  development in `data/series_status.yaml` of openstack/releases). If the
-  series file of that release does not exist in `latest/` yet, the note says
-  so. `ceph_ansible.yml` is not checked, it names the series that existing
+  to the newest released SLURP release (`slurp: true`, no longer in
+  development in `openstack_releases/data/series_status.yaml` of
+  openstack/releases). If the series file of that release does not exist in
+  `latest/` yet, the note says so. `ceph_ansible.yml` is not checked, it names the series that existing
   clusters are managed with by ceph-ansible
 - every pin with a Renovate annotation and a date-based OSISM version
   (`v0.YYYYMMDD.N`) in `latest/base.yml` and in the Ceph and OpenStack files
