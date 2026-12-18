@@ -500,12 +500,25 @@ def ceph_releases():
 
 
 def openstack_releases():
-    """The released OpenStack series as [(release-id, slurp)], newest first."""
+    """The released OpenStack series as [(release-id, slurp)], newest first.
+
+    Raises ValueError if the document is no list or lists no released
+    series. A moved file can come back as other text: for a symlink
+    raw.githubusercontent.com serves its target, which would otherwise
+    yield no series and be reported as no released SLURP release.
+    """
+    document = get_yaml(OPENSTACK_SERIES_URL)
+    if not isinstance(document, list):
+        raise ValueError(
+            f"{OPENSTACK_SERIES_URL} is no list of series: {document!r:.80}"
+        )
     series = [
         (entry["release-id"], entry.get("slurp", "").lower() in ("yes", "true"))
-        for entry in get_yaml(OPENSTACK_SERIES_URL)
+        for entry in document
         if "release-id" in entry and entry["status"] != "development"
     ]
+    if not series:
+        raise ValueError(f"{OPENSTACK_SERIES_URL} lists no released series")
     return sorted(series, key=lambda entry: version_key(entry[0]), reverse=True)
 
 

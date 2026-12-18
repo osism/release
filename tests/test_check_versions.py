@@ -537,7 +537,11 @@ def test_check_symlinks_reports_a_failed_lookup(tmp_path):
     (tmp_path / "ceph.yml").symlink_to("ceph-tentacle.yml")
     (tmp_path / "openstack.yml").symlink_to("openstack-2026.1.yml")
     responses.add(responses.GET, cv.CEPH_RELEASES_URL, status=404)
-    responses.add(responses.GET, cv.OPENSTACK_SERIES_URL, body="- name: zed\n")
+    responses.add(
+        responses.GET,
+        cv.OPENSTACK_SERIES_URL,
+        body="- name: zed\n  release-id: 2022.2\n  status: unmaintained\n",
+    )
 
     rows = cv.check_symlinks(str(tmp_path))
 
@@ -748,3 +752,51 @@ def test_check_release_tag_reports_a_repository_without_tag(monkeypatch):
         {"components": {"defaults": "osism/defaults"}}, "v0.20261111.0"
     )
     assert row.status == "error"
+
+
+SERIES_STATUS_YML = """---
+- name: indri
+  release-id: 2027.1
+  status: development
+  slurp: true
+- name: hibiscus
+  release-id: 2026.2
+  status: maintained
+  slurp: false
+- name: gazpacho
+  release-id: 2026.1
+  status: maintained
+  slurp: true
+"""
+
+
+@responses.activate
+def test_openstack_releases_reads_the_released_series_newest_first():
+    responses.add(responses.GET, cv.OPENSTACK_SERIES_URL, body=SERIES_STATUS_YML)
+
+    assert cv.openstack_releases() == [("2026.2", False), ("2026.1", True)]
+
+
+@responses.activate
+def test_openstack_releases_rejects_a_document_that_is_no_list():
+    # What raw.githubusercontent.com serves for a symlink: its target
+    responses.add(
+        responses.GET,
+        cv.OPENSTACK_SERIES_URL,
+        body="../openstack_releases/data/series_status.yaml",
+    )
+
+    with pytest.raises(ValueError, match="no list of series"):
+        cv.openstack_releases()
+
+
+@responses.activate
+def test_openstack_releases_rejects_a_list_without_released_series():
+    responses.add(
+        responses.GET,
+        cv.OPENSTACK_SERIES_URL,
+        body="---\n- name: indri\n  release-id: 2027.1\n  status: development\n",
+    )
+
+    with pytest.raises(ValueError, match="no released series"):
+        cv.openstack_releases()
