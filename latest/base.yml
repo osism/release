@@ -75,7 +75,7 @@ docker_images:
   # renovate: datasource=docker depName=smallstep/step-ca
   stepca: '0.31.0'
   # renovate: datasource=docker depName=anchore/syft
-  syft: 'v1.57.2'
+  syft: 'v1.58.0'
   # yamllint disable-line rule:line-length
   # renovate: datasource=docker depName=ghcr.io/vexxhost/openstack-database-exporter
   openstack_database_exporter: 'v1.1.0'
