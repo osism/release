@@ -117,7 +117,7 @@ ansible_collections:
   # renovate: datasource=galaxy-collection depName=community.general
   community.general: '14.1.0'
   # renovate: datasource=galaxy-collection depName=community.grafana
-  community.grafana: '2.3.0'
+  community.grafana: '3.0.0'
   # renovate: datasource=galaxy-collection depName=community.hashi_vault
   community.hashi_vault: '7.1.0'
   # renovate: datasource=galaxy-collection depName=community.library_inventory_filtering_v1
